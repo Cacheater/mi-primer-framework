@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: read
+  # Necesarios para publicar en GitHub Pages.
+  pages: write
+  id-token: write
 
 jobs:
   test:
@@ -36,3 +39,26 @@ jobs:
         name: playwright-report
         path: playwright-report/
         retention-days: 30
+    # Empaqueta el reporte en el formato que requiere GitHub Pages, aunque los tests fallen.
+    - name: Subir reporte para GitHub Pages
+      uses: actions/upload-pages-artifact@v5
+      if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+      with:
+        path: playwright-report/
+
+  # Publica el reporte en GitHub Pages, solo desde main y aunque los tests fallen.
+  deploy:
+    needs: test
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # Un despliegue a la vez; el que está en curso termina antes de empezar otro.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+    - name: Desplegar en GitHub Pages
+      id: deployment
+      uses: actions/deploy-pages@v5
